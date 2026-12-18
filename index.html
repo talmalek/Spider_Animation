@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STARWEB — Level 1: First Crawl</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: default;
+    }
+
+    canvas.can-grab {
+      cursor: grab;
+    }
+
+    canvas.grabbing {
+      cursor: grabbing;
+    }
+
+    .hud {
+      position: fixed;
+      top: 0.9rem;
+      left: 0.9rem;
+      right: 0.9rem;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      background: rgba(10, 10, 10, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: auto;
+      cursor: default;
+    }
+
+    .level-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+
+    .divider {
+      width: 1px;
+      height: 1rem;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .status-badge {
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .timer {
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      min-width: 5ch;
+      text-align: right;
+    }
+
+    .hud label {
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.82);
+      white-space: nowrap;
+    }
+
+    .hud output {
+      min-width: 2.8ch;
+      text-align: right;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      appearance: none;
+      background: #fff;
+      color: #000;
+      border: 1px solid #fff;
+      border-radius: 999px;
+      padding: 0.32rem 0.85rem;
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+
+    .btn:hover {
+      background: transparent;
+      color: #fff;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+
+    .overlay.visible {
+      opacity: 1;
+    }
+
+    .overlay.visible .overlay-card {
+      pointer-events: auto;
+    }
+
+    .overlay-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1.4rem 2.1rem;
+      border-radius: 1rem;
+      background: rgba(8, 8, 8, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      box-shadow: 0 0 36px rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      text-align: center;
+      cursor: default;
+    }
+
+    .overlay-title {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .overlay-sub {
+      margin: 0;
+      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.75);
+      letter-spacing: 0.04em;
+    }
+
+    .overlay-hint {
+      margin: 0;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.48);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    input[type="range"] {
+      --slider-track-size: 0.28rem;
+      --slider-thumb-size: 0.9rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: rgba(255, 255, 255, 0.32);
+      --slider-fill-color: #fff;
+      --slider-thumb-color: #fff;
+      --slider-direction: to right;
+
+      --attr-min: attr(min type(<number>), 1);
+      --attr-max: attr(max type(<number>), 12);
+      --control-value: attr(value type(<number>), 2);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 6.2rem;
+      block-size: 1.8rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]:dir(rtl) {
+      --slider-direction: to left;
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"] {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc(
+        (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+      );
+      border: 0;
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+    }
+
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 0;
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--slider-fill-color);
+      outline-offset: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header class="hud">
+    <div class="hud-group">
+      <span class="level-title" id="level-title">L1 · First Crawl</span>
+      <span class="divider"></span>
+      <span class="status-badge" id="status-badge">CONFINED — ENTER START</span>
+      <span class="divider"></span>
+      <span class="timer" id="timer-out">0.00s</span>
+      <button type="button" class="btn" id="restart-btn">Restart</button>
+    </div>
+
+    <div class="hud-group">
+      <label for="spider-count">Spiders</label>
+      <input
+        type="range"
+        id="spider-count"
+        min="1"
+        max="12"
+        step="1"
+        value="2"
+        aria-valuetext="2 spiders"
+      />
+      <output for="spider-count" id="spider-count-out">2</output>
+
+      <span class="divider"></span>
+
+      <label for="spider-speed">Speed</label>
+      <input
+        type="range"
+        id="spider-speed"
+        min="0.1"
+        max="2.0"
+        step="0.05"
+        value="0.35"
+        aria-valuetext="0.35x speed"
+      />
+      <output for="spider-speed" id="spider-speed-out">0.35x</output>
+    </div>
+  </header>
+
+  <div class="overlay" id="overlay" aria-live="polite">
+    <div class="overlay-card">
+      <h1 class="overlay-title" id="overlay-title">CAUGHT</h1>
+      <p class="overlay-sub" id="overlay-sub">Wall breach · 0.00s</p>
+      <button type="button" class="btn" id="overlay-btn">Retry</button>
+      <p class="overlay-hint">Press Space or R to restart</p>
+    </div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const levelTitleEl = document.getElementById("level-title");
+    const statusBadgeEl = document.getElementById("status-badge");
+    const timerOutEl = document.getElementById("timer-out");
+    const restartBtn = document.getElementById("restart-btn");
+    const overlayEl = document.getElementById("overlay");
+    const overlayTitleEl = document.getElementById("overlay-title");
+    const overlaySubEl = document.getElementById("overlay-sub");
+    const overlayBtn = document.getElementById("overlay-btn");
+
+    const slider = document.getElementById("spider-count");
+    const output = document.getElementById("spider-count-out");
+    const speedSlider = document.getElementById("spider-speed");
+    const speedOutput = document.getElementById("spider-speed-out");
+
+    const { sin, cos, PI, hypot, min, max, random, ceil } = Math;
+
+    // Reusable level configuration table
+    const LEVELS = [
+      {
+        id: 1,
+        name: "First Crawl",
+        spiders: 2,
+        speed: 0.35,
+        start: { x: 0.09, y: 0.54, r: 0.072, label: "START" },
+        goal: { x: 0.91, y: 0.48, r: 0.070, label: "GOAL" },
+        safeZones: [
+          { x: 0.38, y: 0.24, r: 0.056, label: "SAFE" },
+          { x: 0.65, y: 0.76, r: 0.056, label: "SAFE" }
+        ],
+        // 4 chained cubic Bezier segments with variable half-width (wide chambers + tight chokes)
+        curves: [
+          {
+            w0: 0.078,
+            w1: 0.042,
+            pts: [
+              { x: 0.09, y: 0.54 },
+              { x: 0.14, y: 0.22 },
+              { x: 0.26, y: 0.16 },
+              { x: 0.38, y: 0.24 }
+            ]
+          },
+          {
+            w0: 0.042,
+            w1: 0.036,
+            pts: [
+              { x: 0.38, y: 0.24 },
+              { x: 0.49, y: 0.31 },
+              { x: 0.44, y: 0.72 },
+              { x: 0.54, y: 0.78 }
+            ]
+          },
+          {
+            w0: 0.036,
+            w1: 0.072,
+            pts: [
+              { x: 0.54, y: 0.78 },
+              { x: 0.59, y: 0.81 },
+              { x: 0.61, y: 0.78 },
+              { x: 0.65, y: 0.76 }
+            ]
+          },
+          {
+            w0: 0.072,
+            w1: 0.044,
+            pts: [
+              { x: 0.65, y: 0.76 },
+              { x: 0.76, y: 0.72 },
+              { x: 0.74, y: 0.22 },
+              { x: 0.91, y: 0.48 }
+            ]
+          }
+        ],
+        patrols: [
+          [
+            { x: 0.46, y: 0.48 },
+            { x: 0.58, y: 0.32 },
+            { x: 0.74, y: 0.56 }
+          ],
+          [
+            { x: 0.78, y: 0.36 },
+            { x: 0.52, y: 0.64 },
+            { x: 0.28, y: 0.68 }
+          ]
+        ]
+      }
+    ];
+
+    const STATE = {
+      READY: "READY",
+      CONFINED: "CONFINED",
+      CHASING: "CHASING",
+      CAUGHT: "CAUGHT",
+      LEVEL_CLEAR: "LEVEL_CLEAR"
+    };
+
+    let currentLevel = LEVELS[0];
+    let gameState = STATE.READY;
+    let armed = false;
+    let chaseStartMs = 0;
+    let elapsedSec = 0;
+    let safeZoneSinceMs = 0;
+    const SAFE_SEARCH_DELAY_MS = 2500;
+    let wallBreachActive = false;
+    let wallBreachMs = 0;
+
+    let w = 0;
+    let h = 0;
+    let orbX = 0;
+    let orbY = 0;
+    let prevOrbX = 0;
+    let prevOrbY = 0;
+    let isDragging = false;
+    let spiderSpeed = currentLevel.speed;
+    const GRAB_RADIUS = 30;
+    let lastFrameMs = 0;
+    let haloAngle = 0;
+    let breathPhase = 0;
+
+    // Baked pixel-space level geometry
+    let geom = {
+      start: { x: 0, y: 0, r: 60, label: "START" },
+      goal: { x: 0, y: 0, r: 50, label: "GOAL" },
+      safeZones: [],
+      allSafeZones: [],
+      centerline: [],
+      leftWall: [],
+      rightWall: [],
+      patrols: []
+    };
+
+    // Custom cursor trail & burst particles
+    const trail = [];
+    const MAX_TRAIL = 22;
+    const particles = [];
+    const shockwaves = [];
+
+    function rnd(x = 1, dx = 0) {
+      return random() * x + dx;
+    }
+
+    function many(n, f) {
+      return [...Array(n)].map((_, i) => f(i));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function clamp(v, lo, hi) {
+      return max(lo, min(hi, v));
+    }
+
+    function noise(x, y, t = 101) {
+      const w0 = sin(0.3 * x + 1.4 * t + 2.0 + 2.5 * sin(0.4 * y + -1.3 * t + 1.0));
+      const w1 = sin(0.2 * y + 1.5 * t + 2.8 + 2.3 * sin(0.5 * x + -1.2 * t + 0.5));
+      return w0 + w1;
+    }
+
+    function pt(x, y) {
+      return { x, y };
+    }
+
+    function evalCubic(p0, p1, p2, p3, t) {
+      const mt = 1 - t;
+      const mt2 = mt * mt;
+      const t2 = t * t;
+      return {
+        x: mt2 * mt * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t2 * t * p3.x,
+        y: mt2 * mt * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t2 * t * p3.y
+      };
+    }
+
+    function buildLevelGeometry(level, width, height) {
+      const scale = min(width, height);
+      const start = {
+        x: level.start.x * width,
+        y: level.start.y * height,
+        r: level.start.r * scale,
+        label: level.start.label || "START"
+      };
+      const goal = {
+        x: level.goal.x * width,
+        y: level.goal.y * height,
+        r: level.goal.r * scale,
+        label: level.goal.label || "GOAL"
+      };
+      const safeZones = (level.safeZones || []).map((z) => ({
+        x: z.x * width,
+        y: z.y * height,
+        r: z.r * scale,
+        label: z.label || "SAFE"
+      }));
+      const allSafeZones = [start, ...safeZones];
+
+      const centerline = [];
+      const samplesPerCurve = 36;
+      level.curves.forEach((seg, ci) => {
+        const c = seg.pts;
+        const p0 = { x: c[0].x * width, y: c[0].y * height };
+        const p1 = { x: c[1].x * width, y: c[1].y * height };
+        const p2 = { x: c[2].x * width, y: c[2].y * height };
+        const p3 = { x: c[3].x * width, y: c[3].y * height };
+        const w0 = seg.w0 * scale;
+        const w1 = seg.w1 * scale;
+        const startIdx = ci === 0 ? 0 : 1;
+        for (let i = startIdx; i <= samplesPerCurve; i++) {
+          const t = i / samplesPerCurve;
+          const p = evalCubic(p0, p1, p2, p3, t);
+          centerline.push({ x: p.x, y: p.y, halfW: lerp(w0, w1, t) });
+        }
+      });
+
+      const leftWall = [];
+      const rightWall = [];
+      for (let i = 0; i < centerline.length; i++) {
+        const prev = centerline[max(0, i - 1)];
+        const next = centerline[min(centerline.length - 1, i + 1)];
+        const tx = next.x - prev.x;
+        const ty = next.y - prev.y;
+        const len = hypot(tx, ty) || 1;
+        const nx = -ty / len;
+        const ny = tx / len;
+        const hw = centerline[i].halfW;
+        leftWall.push({
+          x: centerline[i].x + nx * hw,
+          y: centerline[i].y + ny * hw
+        });
+        rightWall.push({
+          x: centerline[i].x - nx * hw,
+          y: centerline[i].y - ny * hw
+        });
+      }
+
+      const patrols = level.patrols.map((route) =>
+        route.map((p) => ({ x: p.x * width, y: p.y * height }))
+      );
+
+      geom = { start, goal, safeZones, allSafeZones, centerline, leftWall, rightWall, patrols };
+    }
+
+    function isInsideStart(x, y) {
+      return hypot(x - geom.start.x, y - geom.start.y) <= geom.start.r;
+    }
+
+    function isInsideAnySafeZone(x, y) {
+      for (const z of geom.allSafeZones) {
+        if (hypot(x - z.x, y - z.y) <= z.r) return true;
+      }
+      return false;
+    }
+
+    function isInsideGoal(x, y) {
+      return hypot(x - geom.goal.x, y - geom.goal.y) <= geom.goal.r;
+    }
+
+    function isInsideCorridor(x, y) {
+      const pts = geom.centerline;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const abx = b.x - a.x;
+        const aby = b.y - a.y;
+        const lenSq = abx * abx + aby * aby;
+        const t = lenSq === 0 ? 0 : clamp(((x - a.x) * abx + (y - a.y) * aby) / lenSq, 0, 1);
+        const d = hypot(x - (a.x + abx * t), y - (a.y + aby * t));
+        if (d <= lerp(a.halfW, b.halfW, t)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isPointPlayable(x, y) {
+      return isInsideAnySafeZone(x, y) || isInsideGoal(x, y) || isInsideCorridor(x, y);
+    }
+
+    // Continuous swept anti-cheat segment check
+    function evaluateMovementSegment(x0, y0, x1, y1) {
+      const d = hypot(x1 - x0, y1 - y0);
+      const steps = max(1, ceil(d / 5));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const ix = lerp(x0, x1, t);
+        const iy = lerp(y0, y1, t);
+        if (!isPointPlayable(ix, iy)) {
+          return { status: "WALL", x: ix, y: iy };
+        }
+        if (isInsideGoal(ix, iy)) {
+          return { status: "GOAL", x: ix, y: iy };
+        }
+      }
+      return { status: "OK", x: x1, y: y1 };
+    }
+
+    function drawCircle(x, y, r) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r, 0, 0, PI * 2);
+      ctx.fill();
+    }
+
+    function drawLine(x0, y0, x1, y1) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+
+      const steps = 40;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const x = lerp(x0, x1, t);
+        const y = lerp(y0, y1, t);
+        const k = noise(x / 5 + x0, y / 5 + y0) * 2;
+        const taper = sin(t * PI);
+        ctx.lineTo(x + k * taper, y + k * taper);
+      }
+
+      ctx.stroke();
+    }
+
+    function spawnSpider(index) {
+      const pts = many(333, () => ({
+        x: rnd(innerWidth),
+        y: rnd(innerHeight),
+        len: 0,
+        r: 0
+      }));
+
+      const pts2 = many(9, (i) => ({
+        x: cos((i / 9) * PI * 2),
+        y: sin((i / 9) * PI * 2)
+      }));
+
+      const seed = rnd(100);
+      const kx = rnd(0.8, 0.8);
+      const ky = rnd(0.8, 0.8);
+      const walkRadius = pt(rnd(35, 35), rnd(35, 35));
+      let r = innerWidth / rnd(100, 150);
+
+      const route = geom.patrols[index % geom.patrols.length] || [
+        { x: innerWidth * 0.6, y: innerHeight * 0.5 }
+      ];
+      let patrolIdx = 0;
+      let x = route[0].x;
+      let y = route[0].y;
+      let tx = x;
+      let ty = y;
+      let searchTarget = null;
+      let nextSearchPickMs = 0;
+
+      function pickRandomSearchPoint() {
+        for (let attempt = 0; attempt < 16; attempt++) {
+          const sx = rnd(innerWidth * 0.84, innerWidth * 0.08);
+          const sy = rnd(innerHeight * 0.78, innerHeight * 0.14);
+          let clear = true;
+          for (const z of geom.allSafeZones) {
+            if (hypot(sx - z.x, sy - z.y) <= z.r + 50) {
+              clear = false;
+              break;
+            }
+          }
+          if (clear) return { x: sx, y: sy };
+        }
+        return { x: innerWidth * 0.5, y: innerHeight * 0.5 };
+      }
+
+      function paintPt(p) {
+        pts2.forEach((p2) => {
+          if (!p.len) return;
+          drawLine(
+            lerp(x + p2.x * r, p.x, p.len * p.len),
+            lerp(y + p2.y * r, p.y, p.len * p.len),
+            x + p2.x * r,
+            y + p2.y * r
+          );
+        });
+        drawCircle(p.x, p.y, p.r);
+      }
+
+      return {
+        get x() { return x; },
+        get y() { return y; },
+
+        resetToPatrol() {
+          const activeRoute = geom.patrols[index % geom.patrols.length];
+          searchTarget = null;
+          nextSearchPickMs = 0;
+          if (activeRoute && activeRoute.length) {
+            patrolIdx = 0;
+            x = activeRoute[0].x;
+            y = activeRoute[0].y;
+            tx = x;
+            ty = y;
+          }
+        },
+
+        follow(fx, fy) {
+          tx = fx;
+          ty = fy;
+        },
+
+        rescale(oldW, oldH, newW, newH) {
+          if (!oldW || !oldH) return;
+          const sx = newW / oldW;
+          const sy = newH / oldH;
+          x *= sx;
+          y *= sy;
+          tx *= sx;
+          ty *= sy;
+          r = newW / rnd(100, 150);
+          for (const p of pts) {
+            p.x *= sx;
+            p.y *= sy;
+          }
+        },
+
+        tick(t, now) {
+          const isSearching =
+            gameState === STATE.CHASING &&
+            safeZoneSinceMs > 0 &&
+            now - safeZoneSinceMs >= SAFE_SEARCH_DELAY_MS;
+
+          if (gameState === STATE.READY || gameState === STATE.CONFINED) {
+            searchTarget = null;
+            const activeRoute = geom.patrols[index % geom.patrols.length];
+            if (activeRoute && activeRoute.length) {
+              const wp = activeRoute[patrolIdx % activeRoute.length];
+              tx = wp.x;
+              ty = wp.y;
+              if (hypot(tx - x, ty - y) < 38) {
+                patrolIdx = (patrolIdx + 1) % activeRoute.length;
+              }
+            }
+          } else if (isSearching) {
+            if (!searchTarget || hypot(searchTarget.x - x, searchTarget.y - y) < 48 || now >= nextSearchPickMs) {
+              searchTarget = pickRandomSearchPoint();
+              nextSearchPickMs = now + rnd(2600, 2200);
+            }
+            tx = searchTarget.x;
+            ty = searchTarget.y;
+          } else {
+            searchTarget = null;
+          }
+
+          const selfMoveX = cos(t * kx + seed) * walkRadius.x;
+          const selfMoveY = sin(t * ky + seed) * walkRadius.y;
+          const fx = tx + selfMoveX;
+          const fy = ty + selfMoveY;
+
+          const activeSpeed =
+            gameState === STATE.READY || gameState === STATE.CONFINED
+              ? spiderSpeed * 0.65
+              : isSearching
+                ? spiderSpeed * 0.85
+                : spiderSpeed;
+          const maxStep = (innerWidth / 160) * activeSpeed;
+          const ease = 0.045 * activeSpeed;
+          const stepX = (fx - x) * ease;
+          const stepY = (fy - y) * ease;
+          x += max(-maxStep, min(maxStep, stepX));
+          y += max(-maxStep, min(maxStep, stepY));
+
+          // Keep spiders outside all safe zones
+          for (const z of geom.allSafeZones) {
+            const sdx = x - z.x;
+            const sdy = y - z.y;
+            const sDist = hypot(sdx, sdy) || 1;
+            const minSafeDist = z.r + 18;
+            if (sDist < minSafeDist) {
+              x = z.x + (sdx / sDist) * minSafeDist;
+              y = z.y + (sdy / sDist) * minSafeDist;
+            }
+          }
+
+          let i = 0;
+          pts.forEach((p) => {
+            const dx = p.x - x;
+            const dy = p.y - y;
+            const len = hypot(dx, dy);
+            let pr = min(2, innerWidth / len / 5);
+            const increasing = len < innerWidth / 10 && i++ < 8;
+            const dir = increasing ? 0.1 : -0.1;
+            if (increasing) {
+              pr *= 1.5;
+            }
+            p.r = pr;
+            p.len = max(0, min(p.len + dir, 1));
+            paintPt(p);
+          });
+        }
+      };
+    }
+
+    let spiders = [];
+
+    function setSpiderCount(count) {
+      while (spiders.length < count) {
+        const s = spawnSpider(spiders.length);
+        if (gameState === STATE.CHASING) {
+          s.follow(orbX, orbY);
+        }
+        spiders.push(s);
+      }
+      if (spiders.length > count) {
+        spiders.length = count;
+      }
+    }
+
+    function spawnBurst(x, y, type) {
+      const count = type === "CAUGHT" ? 26 : 32;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * PI * 2 + rnd(0.25, -0.125);
+        const speed = type === "CAUGHT" ? rnd(4.5, 2.0) : rnd(3.8, 1.5);
+        particles.push({
+          x,
+          y,
+          vx: cos(angle) * speed,
+          vy: sin(angle) * speed,
+          life: 1,
+          decay: type === "CAUGHT" ? rnd(0.025, 0.018) : rnd(0.018, 0.012),
+          size: type === "CAUGHT" ? rnd(2.2, 1.0) : rnd(2.6, 1.2),
+          spark: type === "CAUGHT"
+        });
+      }
+      shockwaves.push({
+        x,
+        y,
+        r: 8,
+        maxR: type === "CAUGHT" ? 72 : 115,
+        alpha: 0.95,
+        color: type === "WALL" ? "#ff2a2a" : "#ffffff"
+      });
+    }
+
+    function triggerCaught(reason, hitX = orbX, hitY = orbY) {
+      if (gameState === STATE.CAUGHT || gameState === STATE.LEVEL_CLEAR) return;
+      gameState = STATE.CAUGHT;
+      isDragging = false;
+      canvas.classList.remove("grabbing", "can-grab");
+      if (reason === "WALL BREACH") {
+        wallBreachActive = true;
+        wallBreachMs = performance.now();
+        spawnBurst(hitX, hitY, "WALL");
+      } else {
+        wallBreachActive = false;
+        spawnBurst(hitX, hitY, "CAUGHT");
+      }
+      statusBadgeEl.textContent = `CAUGHT · ${reason}`;
+      overlayTitleEl.textContent = "CAUGHT";
+      overlaySubEl.textContent = `${reason} · ${elapsedSec.toFixed(2)}s`;
+      overlayBtn.textContent = "Retry";
+      overlayEl.classList.add("visible");
+    }
+
+    function triggerLevelClear(hitX = orbX, hitY = orbY) {
+      if (gameState === STATE.CAUGHT || gameState === STATE.LEVEL_CLEAR) return;
+      gameState = STATE.LEVEL_CLEAR;
+      isDragging = false;
+      canvas.classList.remove("grabbing", "can-grab");
+      spawnBurst(hitX, hitY, "CLEAR");
+      statusBadgeEl.textContent = "LEVEL CLEAR";
+      overlayTitleEl.textContent = "LEVEL CLEAR";
+      overlaySubEl.textContent = `${currentLevel.name} · ${elapsedSec.toFixed(2)}s`;
+      overlayBtn.textContent = "Play Again";
+      overlayEl.classList.add("visible");
+    }
+
+    function placeOrbAtStart() {
+      orbX = geom.start.x;
+      orbY = geom.start.y;
+      prevOrbX = orbX;
+      prevOrbY = orbY;
+      isDragging = false;
+      armed = true;
+      trail.length = 0;
+    }
+
+    function showReadyState() {
+      gameState = STATE.READY;
+      elapsedSec = 0;
+      safeZoneSinceMs = 0;
+      wallBreachActive = false;
+      particles.length = 0;
+      shockwaves.length = 0;
+      canvas.classList.remove("grabbing", "can-grab");
+      timerOutEl.textContent = "0.00s";
+      levelTitleEl.textContent = `L${currentLevel.id} · ${currentLevel.name}`;
+      statusBadgeEl.textContent = "READY — PRESS START";
+      overlayTitleEl.textContent = `LEVEL ${currentLevel.id} · ${currentLevel.name}`;
+      overlaySubEl.textContent = "Grab the star orb and drag it between safe zones to the goal";
+      overlayBtn.textContent = "Start";
+      overlayEl.classList.add("visible");
+      spiders.forEach((s) => s.resetToPatrol());
+      placeOrbAtStart();
+    }
+
+    function startGame() {
+      gameState = STATE.CONFINED;
+      elapsedSec = 0;
+      safeZoneSinceMs = 0;
+      wallBreachActive = false;
+      particles.length = 0;
+      shockwaves.length = 0;
+      timerOutEl.textContent = "0.00s";
+      levelTitleEl.textContent = `L${currentLevel.id} · ${currentLevel.name}`;
+      overlayEl.classList.remove("visible");
+
+      spiders.forEach((s) => s.resetToPatrol());
+      placeOrbAtStart();
+      statusBadgeEl.textContent = "GRAB STAR & EXIT START";
+    }
+
+    function drawCorridorAndZones(t) {
+      if (!geom.centerline.length) return;
+
+      ctx.save();
+
+      // 1. Subtle playable corridor fill
+      ctx.beginPath();
+      ctx.moveTo(geom.leftWall[0].x, geom.leftWall[0].y);
+      for (let i = 1; i < geom.leftWall.length; i++) {
+        ctx.lineTo(geom.leftWall[i].x, geom.leftWall[i].y);
+      }
+      for (let i = geom.rightWall.length - 1; i >= 0; i--) {
+        ctx.lineTo(geom.rightWall[i].x, geom.rightWall[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
+      ctx.fill();
+
+      // 2. Glowing corridor walls (flash red on WALL BREACH)
+      if (wallBreachActive) {
+        const flash = 0.5 + 0.5 * sin(t * 26);
+        ctx.strokeStyle = `rgba(255, 42, 42, ${0.55 + flash * 0.45})`;
+        ctx.lineWidth = 2.6 + flash * 1.4;
+        ctx.shadowColor = "rgba(255, 30, 30, 0.95)";
+        ctx.shadowBlur = 14 + flash * 14;
+      } else {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
+        ctx.shadowBlur = 10;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(geom.leftWall[0].x, geom.leftWall[0].y);
+      for (let i = 1; i < geom.leftWall.length; i++) {
+        ctx.lineTo(geom.leftWall[i].x, geom.leftWall[i].y);
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(geom.rightWall[0].x, geom.rightWall[0].y);
+      for (let i = 1; i < geom.rightWall.length; i++) {
+        ctx.lineTo(geom.rightWall[i].x, geom.rightWall[i].y);
+      }
+      ctx.stroke();
+
+      // 3. Safe Zones (Start + Mid-Path Sanctuaries)
+      const pulse = 0.5 + 0.5 * sin(t * 3.2);
+      for (const z of geom.allSafeZones) {
+        const occupied = hypot(orbX - z.x, orbY - z.y) <= z.r;
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.r, 0, PI * 2);
+        ctx.fillStyle = occupied
+          ? `rgba(255, 255, 255, ${0.14 + pulse * 0.06})`
+          : `rgba(255, 255, 255, ${0.06 + pulse * 0.04})`;
+        ctx.fill();
+        ctx.lineWidth = occupied ? 2.4 : 1.7;
+        ctx.strokeStyle = occupied ? "#fff" : "rgba(255, 255, 255, 0.82)";
+        ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
+        ctx.shadowBlur = occupied ? 18 : 12;
+        ctx.stroke();
+      }
+
+      // 4. Goal Zone (right)
+      ctx.beginPath();
+      ctx.arc(geom.goal.x, geom.goal.y, geom.goal.r, 0, PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.08 + pulse * 0.06})`;
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#fff";
+      ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+
+      // Inner rotating ring on Goal
+      ctx.save();
+      ctx.translate(geom.goal.x, geom.goal.y);
+      ctx.rotate(t * 0.9);
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, geom.goal.r * 0.72, 0, PI * 2);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Zone labels
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const z of geom.allSafeZones) {
+        ctx.fillText(z.label, z.x, z.y);
+      }
+      ctx.fillText(geom.goal.label, geom.goal.x, geom.goal.y);
+
+      ctx.restore();
+    }
+
+    function drawParticlesAndShockwaves() {
+      ctx.save();
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += (sw.maxR - sw.r) * 0.14;
+        sw.alpha -= 0.032;
+        if (sw.alpha <= 0) {
+          shockwaves.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, PI * 2);
+        ctx.strokeStyle = sw.color === "#ff2a2a"
+          ? `rgba(255, 42, 42, ${sw.alpha})`
+          : `rgba(255, 255, 255, ${sw.alpha})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.life})`;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${p.life})`;
+        if (p.spark) {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        } else {
+          drawCircle(p.x, p.y, p.size * p.life);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawStarOrb(dt, nearestDist) {
+      if (gameState === STATE.CAUGHT) return;
+
+      ctx.save();
+
+      // Stardust motion trail
+      for (let i = 0; i < trail.length; i++) {
+        const tp = trail[i];
+        const frac = (i + 1) / trail.length;
+        ctx.fillStyle = `rgba(255, 255, 255, ${frac * 0.45})`;
+        drawCircle(tp.x, tp.y, frac * 2.6);
+      }
+
+      // Smooth continuous breathing pulse (no phase jumps)
+      const threat = gameState === STATE.CHASING
+        ? clamp(1 - (nearestDist - 24) / 240, 0, 1)
+        : 0;
+
+      breathPhase += dt * (2.6 + threat * 2.4);
+      haloAngle += dt * ((isDragging ? 1.4 : 0.9) + threat * 2.8);
+
+      const breath = 0.5 + 0.5 * sin(breathPhase);
+      const baseHaloR = lerp(isDragging ? 18 : 16, 11.5, threat);
+      const haloR = baseHaloR + breath * 3.0;
+
+      // Rotating dashed halo
+      ctx.save();
+      ctx.translate(orbX, orbY);
+      ctx.rotate(haloAngle);
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, max(7, haloR), 0, PI * 2);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.58 + breath * 0.37})`;
+      ctx.lineWidth = 1.4 + breath * 0.5;
+      ctx.shadowColor = "#fff";
+      ctx.shadowBlur = 8 + breath * 10;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Breathing 4-point star core
+      const starOuter = (isDragging ? 7.2 : 6.2) + breath * 1.6;
+      const starInner = 2.0 + breath * 0.5;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? starOuter : starInner;
+        const a = (i / 8) * PI * 2;
+        const sx = cos(a) * rad;
+        const sy = sin(a) * rad;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.82 + breath * 0.18})`;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function syncSlider() {
+      const count = Number(slider.value);
+      slider.style.setProperty("--attr-min", slider.min || 1);
+      slider.style.setProperty("--attr-max", slider.max || 12);
+      slider.style.setProperty("--control-value", count);
+      slider.setAttribute("aria-valuetext", `${count} ${count === 1 ? "spider" : "spiders"}`);
+      output.textContent = String(count);
+      setSpiderCount(count);
+    }
+
+    function syncSpeedSlider() {
+      spiderSpeed = Number(speedSlider.value);
+      speedSlider.style.setProperty("--attr-min", speedSlider.min || 0.1);
+      speedSlider.style.setProperty("--attr-max", speedSlider.max || 2.0);
+      speedSlider.style.setProperty("--control-value", spiderSpeed);
+      const label = `${spiderSpeed.toFixed(2)}x`;
+      speedSlider.setAttribute("aria-valuetext", `${label} speed`);
+      speedOutput.textContent = label;
+    }
+
+    // Initialize viewport & level
+    w = canvas.width = innerWidth;
+    h = canvas.height = innerHeight;
+    buildLevelGeometry(currentLevel, w, h);
+
+    slider.value = String(currentLevel.spiders);
+    speedSlider.value = String(currentLevel.speed);
+    syncSlider();
+    syncSpeedSlider();
+    showReadyState();
+
+    slider.addEventListener("input", syncSlider);
+    speedSlider.addEventListener("input", syncSpeedSlider);
+    restartBtn.addEventListener("click", () => startGame());
+    overlayBtn.addEventListener("click", () => startGame());
+
+    addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "KeyR") {
+        if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+        e.preventDefault();
+        startGame();
+      }
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameState !== STATE.CONFINED && gameState !== STATE.CHASING) return;
+      if (hypot(e.clientX - orbX, e.clientY - orbY) <= GRAB_RADIUS) {
+        isDragging = true;
+        prevOrbX = orbX;
+        prevOrbY = orbY;
+        canvas.classList.remove("can-grab");
+        canvas.classList.add("grabbing");
+        canvas.setPointerCapture?.(e.pointerId);
+      }
+    });
+
+    addEventListener("pointerup", () => {
+      if (isDragging) {
+        isDragging = false;
+        canvas.classList.remove("grabbing");
+      }
+    });
+
+    addEventListener("pointercancel", () => {
+      if (isDragging) {
+        isDragging = false;
+        canvas.classList.remove("grabbing");
+      }
+    });
+
+    addEventListener("pointermove", (e) => {
+      const mx = e.clientX;
+      const my = e.clientY;
+
+      if (!isDragging) {
+        if (
+          (gameState === STATE.CONFINED || gameState === STATE.CHASING) &&
+          hypot(mx - orbX, my - orbY) <= GRAB_RADIUS
+        ) {
+          canvas.classList.add("can-grab");
+        } else {
+          canvas.classList.remove("can-grab");
+        }
+        return;
+      }
+
+      prevOrbX = orbX;
+      prevOrbY = orbY;
+      orbX = clamp(mx, 0, w);
+      orbY = clamp(my, 0, h);
+
+      trail.push({ x: orbX, y: orbY });
+      if (trail.length > MAX_TRAIL) trail.shift();
+
+      if (gameState === STATE.CONFINED) {
+        if (!isInsideStart(orbX, orbY)) {
+          const check = evaluateMovementSegment(prevOrbX, prevOrbY, orbX, orbY);
+          gameState = STATE.CHASING;
+          chaseStartMs = performance.now();
+          statusBadgeEl.textContent = "CHASING";
+          spiders.forEach((s) => s.follow(orbX, orbY));
+
+          if (check.status === "WALL") {
+            triggerCaught("WALL BREACH", check.x, check.y);
+          } else if (check.status === "GOAL") {
+            triggerLevelClear(check.x, check.y);
+          }
+        }
+      } else if (gameState === STATE.CHASING) {
+        const check = evaluateMovementSegment(prevOrbX, prevOrbY, orbX, orbY);
+        if (check.status === "WALL") {
+          triggerCaught("WALL BREACH", check.x, check.y);
+        } else if (check.status === "GOAL") {
+          triggerLevelClear(check.x, check.y);
+        } else {
+          spiders.forEach((s) => s.follow(orbX, orbY));
+        }
+      }
+    });
+
+    requestAnimationFrame(function anim(now) {
+      if (w !== innerWidth || h !== innerHeight) {
+        const prevW = w;
+        const prevH = h;
+        w = canvas.width = innerWidth;
+        h = canvas.height = innerHeight;
+        buildLevelGeometry(currentLevel, w, h);
+        if (prevW && prevH) {
+          const sx = w / prevW;
+          const sy = h / prevH;
+          orbX *= sx;
+          orbY *= sy;
+          prevOrbX *= sx;
+          prevOrbY *= sy;
+          spiders.forEach((s) => s.rescale(prevW, prevH, w, h));
+        }
+      }
+
+      if (gameState === STATE.CHASING) {
+        elapsedSec = (now - chaseStartMs) / 1000;
+        timerOutEl.textContent = `${elapsedSec.toFixed(2)}s`;
+
+        if (isInsideAnySafeZone(orbX, orbY)) {
+          if (safeZoneSinceMs === 0) {
+            safeZoneSinceMs = now;
+            statusBadgeEl.textContent = "SAFE ZONE";
+          } else if (now - safeZoneSinceMs >= SAFE_SEARCH_DELAY_MS) {
+            statusBadgeEl.textContent = "SAFE ZONE — SPIDERS SEARCHING";
+          }
+        } else {
+          if (safeZoneSinceMs !== 0) {
+            safeZoneSinceMs = 0;
+            statusBadgeEl.textContent = "CHASING";
+            spiders.forEach((s) => s.follow(orbX, orbY));
+          }
+        }
+      }
+
+      // Clear background
+      ctx.fillStyle = "#000";
+      drawCircle(0, 0, w * 10);
+
+      const t = now / 1000;
+
+      // Render S-curve corridor & start/goal zones
+      drawCorridorAndZones(t);
+
+      // Render spiders & starfield
+      ctx.fillStyle = ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 0.8;
+      let nearestDist = Infinity;
+      const catchRadius = 18;
+
+      spiders.forEach((spider) => {
+        spider.tick(t, now);
+        const d = hypot(spider.x - orbX, spider.y - orbY);
+        if (d < nearestDist) nearestDist = d;
+      });
+
+      if (gameState === STATE.CHASING && nearestDist <= catchRadius && !isInsideAnySafeZone(orbX, orbY)) {
+        triggerCaught("SPIDER HIT", orbX, orbY);
+      }
+
+      const dt = lastFrameMs ? min(0.05, (now - lastFrameMs) / 1000) : 0.016;
+      lastFrameMs = now;
+
+      // Render particles, shockwaves, and draggable star orb
+      drawParticlesAndShockwaves();
+      drawStarOrb(dt, nearestDist);
+
+      requestAnimationFrame(anim);
+    });
+  </script>
+</body>
+</html>
